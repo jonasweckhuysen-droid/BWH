@@ -8,7 +8,7 @@
   <meta name="theme-color" content="#d32f2f">
 
   <style>
-- {
+    * {
       box-sizing: border-box;
       margin: 0;
       padding: 0;
@@ -34,6 +34,8 @@
       padding-bottom: 20px;
       border-bottom: 2px solid #d32f2f;
       margin-bottom: 30px;
+      flex-wrap: wrap;
+      gap: 12px;
     }
 
     h1 {
@@ -48,6 +50,7 @@
       display: flex;
       gap: 10px;
       align-items: center;
+      flex-wrap: wrap;
     }
 
     .btn-nav {
@@ -90,12 +93,22 @@
       box-shadow: 0 4px 12px rgba(0,0,0,0.5);
     }
 
+    .card.highlight-orange {
+      border: 2px solid #ff9800;
+      background: linear-gradient(135deg, #241c12 0%, #1e1e1e 100%);
+    }
+
     .card h2 {
       font-size: 18px;
       color: #ff4d4d;
       margin-bottom: 20px;
       border-bottom: 1px solid #333;
       padding-bottom: 8px;
+    }
+
+    .card.highlight-orange h2 {
+      color: #ffb74d;
+      border-bottom-color: #423018;
     }
 
     .form-grid {
@@ -125,7 +138,7 @@
       color: #aaa;
     }
 
-    input, select {
+    input, select, textarea {
       padding: 10px 12px;
       background: #2b2b2b;
       border: 1px solid #444;
@@ -133,10 +146,22 @@
       color: #fff;
       font-size: 15px;
       outline: none;
+      width: 100%;
+      color-scheme: dark;
     }
 
-    input:focus, select:focus {
+    textarea {
+      min-height: 90px;
+      resize: vertical;
+    }
+
+    input:focus, select:focus, textarea:focus {
       border-color: #ff4d4d;
+    }
+
+    .card.highlight-orange input:focus,
+    .card.highlight-orange textarea:focus {
+      border-color: #ff9800;
     }
 
     .btn-submit {
@@ -151,10 +176,20 @@
       font-size: 16px;
       cursor: pointer;
       transition: background 0.3s;
+      width: 100%;
     }
 
     .btn-submit:hover {
       background: #ff4d4d;
+    }
+
+    .btn-orange {
+      background: #ff9800;
+      color: #000;
+    }
+
+    .btn-orange:hover {
+      background: #ffb74d;
     }
 
     /* FILTER SECTIE */
@@ -243,12 +278,13 @@
       background: #ff4d4d;
     }
 
-    /* MODAL VOOR BEWERKEN */
+    /* MODAL VOOR BEWERKEN & MELDINGEN */
     .modal-overlay {
       display: none;
       position: fixed;
       top: 0; left: 0; width: 100%; height: 100%;
       background: rgba(0,0,0,0.8);
+      backdrop-filter: blur(3px);
       z-index: 1000;
       justify-content: center;
       align-items: center;
@@ -287,6 +323,27 @@
     }
 
     .btn-close-modal:hover { color: #fff; }
+
+    .dialog-actions {
+      display: flex;
+      gap: 10px;
+      margin-top: 20px;
+    }
+
+    .btn-dialog {
+      flex: 1;
+      padding: 10px 14px;
+      border: none;
+      border-radius: 6px;
+      font-weight: bold;
+      font-size: 14px;
+      cursor: pointer;
+    }
+
+    .btn-dialog-primary { background: #d32f2f; color: #fff; }
+    .btn-dialog-primary:hover { background: #ff4d4d; }
+    .btn-dialog-secondary { background: #444; color: #fff; }
+    .btn-dialog-secondary:hover { background: #555; }
   </style>
 </head>
 <body>
@@ -299,6 +356,41 @@
         <a href="home.html" class="btn-nav">← Terug naar Home</a>
       </div>
     </header>
+
+    <!-- LOSSE PUSH-MELDING STUREN NAAR IEDEREEN -->
+    <div class="card highlight-orange">
+      <h2>📢 Algemene Push-Notificatie Sturen naar Iedereen</h2>
+      <p style="font-size: 13px; color: #ccc; margin-bottom: 15px;">
+        Stuur een los bericht naar alle leden. Dit staat volledig los van andere modules en verschijnt direct als push-melding op de smartphones van alle leden die meldingen hebben ingeschakeld.
+      </p>
+
+      <form id="broadcastForm">
+        <div class="form-grid">
+          <div class="form-group full-width">
+            <label for="notifTitle">Titel van de melding</label>
+            <input type="text" id="notifTitle" placeholder="bijv. 🚒 Belangrijke mededeling" required>
+          </div>
+
+          <div class="form-group full-width">
+            <label for="notifBody">Bericht</label>
+            <textarea id="notifBody" placeholder="Typ hier het bericht dat iedereen op zijn gsm ontvangt..." required></textarea>
+          </div>
+
+          <button type="submit" class="btn-submit btn-orange" id="btnSendBroadcast">
+            📨 Verstuur Melding naar Iedereen
+          </button>
+        </div>
+      </form>
+      <div id="broadcastStatus" style="margin-top: 12px; font-size: 13px; font-weight: bold; display: none;"></div>
+    </div>
+
+    <!-- HISTORIEK VAN VERZONDEN ALGEMENE MELDINGEN -->
+    <div class="card">
+      <h2>📜 Laatst Verzonden Algemene Meldingen</h2>
+      <div id="sentNotificationsList" style="display: flex; flex-direction: column; gap: 10px;">
+        <div style="color: #888; font-size: 13px;">Laden van verzonden meldingen...</div>
+      </div>
+    </div>
 
     <!-- FORMULIER NIEUW LID -->
     <div class="card">
@@ -391,14 +483,15 @@
         <div class="form-group">
           <label>Filter Ploeg/Dienst</label>
           <select id="filterPloeg">
-           <option value="A1-Ploeg">A1-Ploeg</option>
-              <option value="A2-Ploeg">A2-Ploeg</option>
-              <option value="B1-Ploeg">B1-Ploeg</option>
-              <option value="B2-Ploeg">B2-Ploeg</option>
-              <option value="C1-Ploeg">C1-Ploeg</option>
-              <option value="C2-Ploeg">C2-Ploeg</option>
-              <option value="Officier">Officier</option>
-              <option value="Ambulancier">Ambulancier</option>
+            <option value="">Alle Ploegen / Diensten</option>
+            <option value="A1-Ploeg">A1-Ploeg</option>
+            <option value="A2-Ploeg">A2-Ploeg</option>
+            <option value="B1-Ploeg">B1-Ploeg</option>
+            <option value="B2-Ploeg">B2-Ploeg</option>
+            <option value="C1-Ploeg">C1-Ploeg</option>
+            <option value="C2-Ploeg">C2-Ploeg</option>
+            <option value="Officier">Officier</option>
+            <option value="Ambulancier">Ambulancier</option>
           </select>
         </div>
         <div class="form-group">
@@ -467,7 +560,7 @@
           <div class="form-group">
             <label for="editPloeg">Ploeg / Dienst</label>
             <select id="editPloeg" required>
-             <option value="A1-Ploeg">A1-Ploeg</option>
+              <option value="A1-Ploeg">A1-Ploeg</option>
               <option value="A2-Ploeg">A2-Ploeg</option>
               <option value="B1-Ploeg">B1-Ploeg</option>
               <option value="B2-Ploeg">B2-Ploeg</option>
@@ -488,9 +581,19 @@
             <label for="editSpecialisaties">Specialisaties (gescheiden door komma's)</label>
             <input type="text" id="editSpecialisaties">
           </div>
-          <button type="submit" class="btn-submit"> Wijzigingen Opslaan</button>
+          <button type="submit" class="btn-submit">Wijzigingen Opslaan</button>
         </div>
       </form>
+    </div>
+  </div>
+
+  <!-- CUSTOM DIALOG MODAL (VERVANGT ALERT & CONFIRM) -->
+  <div class="modal-overlay" id="customDialogModal" style="z-index: 2000;">
+    <div class="modal-card" style="max-width: 400px; text-align: center;">
+      <div id="dialogIcon" style="font-size: 36px; margin-bottom: 10px;">🚒</div>
+      <h3 id="dialogTitle" style="color: #ff4d4d; margin-bottom: 10px;">Melding</h3>
+      <p id="dialogMessage" style="color: #ddd; font-size: 14px; line-height: 1.5;"></p>
+      <div class="dialog-actions" id="dialogActions"></div>
     </div>
   </div>
 
@@ -505,6 +608,9 @@
       deleteDoc, 
       updateDoc,
       doc, 
+      query,
+      where,
+      getDocs,
       serverTimestamp 
     } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js";
 
@@ -522,8 +628,154 @@
     const app = initializeApp(firebaseConfig);
     const db = getFirestore(app);
     const membersCollection = collection(db, "leden");
+    const currentUser = localStorage.getItem('bw_username') || sessionStorage.getItem('bw_username') || "Admin";
 
     let allMembers = []; // Cache voor alle geladen leden voor snelle filtering & sortering
+
+    // Custom Dialog Helpers (geen alert/confirm)
+    function showMessage(title, message, icon = '🚒') {
+      return new Promise((resolve) => {
+        const overlay = document.getElementById('customDialogModal');
+        document.getElementById('dialogIcon').textContent = icon;
+        document.getElementById('dialogTitle').textContent = title;
+        document.getElementById('dialogMessage').textContent = message;
+
+        const actions = document.getElementById('dialogActions');
+        actions.innerHTML = `<button class="btn-dialog btn-dialog-primary" id="dialogOkBtn">Begrepen</button>`;
+
+        overlay.style.display = 'flex';
+        document.getElementById('dialogOkBtn').onclick = () => {
+          overlay.style.display = 'none';
+          resolve(true);
+        };
+      });
+    }
+
+    function showConfirmDialog(title, message, icon = '❓') {
+      return new Promise((resolve) => {
+        const overlay = document.getElementById('customDialogModal');
+        document.getElementById('dialogIcon').textContent = icon;
+        document.getElementById('dialogTitle').textContent = title;
+        document.getElementById('dialogMessage').textContent = message;
+
+        const actions = document.getElementById('dialogActions');
+        actions.innerHTML = `
+          <button class="btn-dialog btn-dialog-secondary" id="dialogCancelBtn">Annuleren</button>
+          <button class="btn-dialog btn-dialog-primary" id="dialogConfirmBtn">Bevestigen</button>
+        `;
+
+        overlay.style.display = 'flex';
+        document.getElementById('dialogConfirmBtn').onclick = () => {
+          overlay.style.display = 'none';
+          resolve(true);
+        };
+        document.getElementById('dialogCancelBtn').onclick = () => {
+          overlay.style.display = 'none';
+          resolve(false);
+        };
+      });
+    }
+
+    // =========================================================
+    // DEEL A: ALGEMENE PUSH-NOTIFICATIE VERZENDEN & HISTORIEK
+    // =========================================================
+    const broadcastForm = document.getElementById('broadcastForm');
+    const statusBox = document.getElementById('broadcastStatus');
+    const sendBtn = document.getElementById('btnSendBroadcast');
+
+    broadcastForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+
+      const title = document.getElementById('notifTitle').value.trim();
+      const body = document.getElementById('notifBody').value.trim();
+
+      if (!title || !body) return;
+
+      sendBtn.disabled = true;
+      sendBtn.textContent = "⏳ Bezig met verzenden...";
+
+      try {
+        await addDoc(collection(db, "notificaties"), {
+          titel: title,
+          bericht: body,
+          van: currentUser,
+          voor: null, // null zorgt ervoor dat de Cloud Function het naar ALLE leden stuurt
+          type: "admin_broadcast",
+          timestamp: serverTimestamp()
+        });
+
+        statusBox.style.display = "block";
+        statusBox.style.color = "#81c784";
+        statusBox.textContent = "✅ Melding succesvol verstuurd naar alle leden!";
+        broadcastForm.reset();
+      } catch (err) {
+        console.error("Fout bij versturen bericht:", err);
+        statusBox.style.display = "block";
+        statusBox.style.color = "#ff4d4d";
+        statusBox.textContent = "⚠️ Er is een fout opgetreden bij het verzenden.";
+      } finally {
+        sendBtn.disabled = false;
+        sendBtn.textContent = "📨 Verstuur Melding naar Iedereen";
+      }
+    });
+
+    // Realtime overzicht van verzonden algemene meldingen tonen
+    const historyQuery = query(collection(db, "notificaties"), where("type", "==", "admin_broadcast"));
+    onSnapshot(historyQuery, (snapshot) => {
+      const listContainer = document.getElementById('sentNotificationsList');
+      listContainer.innerHTML = '';
+
+      if (snapshot.empty) {
+        listContainer.innerHTML = '<div style="color: #888; font-size: 13px;">Nog geen algemene meldingen verstuurd.</div>';
+        return;
+      }
+
+      const items = [];
+      snapshot.forEach(docSnap => {
+        items.push({ id: docSnap.id, ...docSnap.data() });
+      });
+
+      items.sort((a, b) => {
+        const tA = a.timestamp?.seconds || 0;
+        const tB = b.timestamp?.seconds || 0;
+        return tB - tA;
+      });
+
+      items.forEach(item => {
+        const div = document.createElement('div');
+        div.style.cssText = 'background: #252525; border: 1px solid #383838; border-left: 4px solid #ff9800; border-radius: 6px; padding: 12px; display: flex; justify-content: space-between; align-items: flex-start; gap: 10px;';
+        
+        const dateStr = item.timestamp?.toDate 
+          ? item.timestamp.toDate().toLocaleString('nl-BE', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' })
+          : 'Zojuist';
+
+        div.innerHTML = `
+          <div>
+            <div style="font-weight: bold; color: #ffb74d; font-size: 14px;">${item.titel}</div>
+            <div style="color: #ddd; font-size: 13px; margin: 4px 0; white-space: pre-line;">${item.bericht}</div>
+            <div style="color: #888; font-size: 11px;">Verzonden door ${item.van || 'Admin'} op ${dateStr}</div>
+          </div>
+          <button class="btn-delete btn-delete-notif" data-id="${item.id}" title="Verwijder uit historiek">🗑️</button>
+        `;
+
+        listContainer.appendChild(div);
+      });
+
+      document.querySelectorAll('.btn-delete-notif').forEach(btn => {
+        btn.onclick = async () => {
+          const id = btn.getAttribute('data-id');
+          try {
+            await deleteDoc(doc(db, "notificaties", id));
+          } catch (e) {
+            console.error("Fout bij verwijderen melding:", e);
+          }
+        };
+      });
+    });
+
+    // =========================================================
+    // DEEL B: LEDENBEHEER (TOEVOEGEN, BEWERKEN, VERWIJDEREN)
+    // =========================================================
 
     // 1. Nieuw Lid Toevoegen
     const addForm = document.getElementById('addMemberForm');
@@ -551,14 +803,15 @@
           ploeg,
           rol,
           specialisaties,
+          permanentieTeller: 0,
           created: serverTimestamp()
         });
 
-        alert(`Lid ${voornaam} ${achternaam} succesvol toegevoegd!`);
+        await showMessage('Lid Toegevoegd', `Lid ${voornaam} ${achternaam} is succesvol opgeslagen in de database!`, '✅');
         addForm.reset();
       } catch (error) {
         console.error("Fout bij opslaan:", error);
-        alert("Er is een fout opgetreden bij het opslaan.");
+        showMessage('Fout', 'Er is een fout opgetreden bij het opslaan.', '⚠️');
       }
     });
 
@@ -621,7 +874,7 @@
           <td>
             <div class="action-btns">
               <button class="btn-edit" data-id="${member.id}">✏️ Bewerk</button>
-              <button class="btn-delete" data-id="${member.id}">🗑️ Verwijder</button>
+              <button class="btn-delete btn-delete-member" data-id="${member.id}">🗑️ Verwijder</button>
             </div>
           </td>
         `;
@@ -642,11 +895,13 @@
     // 4. Knoppen Logica (Bewerken & Verwijderen)
     function attachActionListeners() {
       // Verwijderen
-      document.querySelectorAll('.btn-delete').forEach(btn => {
+      document.querySelectorAll('.btn-delete-member').forEach(btn => {
         btn.addEventListener('click', async (e) => {
           const docId = e.target.getAttribute('data-id');
-          if (confirm("Weet je zeker dat je dit lid wilt verwijderen uit de database?")) {
+          const confirmed = await showConfirmDialog('Lid Verwijderen', 'Weet je zeker dat je dit lid definitief wilt verwijderen uit de database?', '🗑️');
+          if (confirmed) {
             await deleteDoc(doc(db, "leden", docId));
+            showMessage('Verwijderd', 'Het lid is verwijderd uit de ledenlijst.', '✅');
           }
         });
       });
@@ -717,11 +972,11 @@
           specialisaties
         });
 
-        alert('Gegevens succesvol bijgewerkt!');
         modal.style.display = 'none';
+        await showMessage('Bijgewerkt', 'De gegevens van het lid zijn succesvol bijgewerkt!', '✅');
       } catch (err) {
         console.error("Fout bij bijwerken:", err);
-        alert('Kon de gegevens niet bijwerken.');
+        showMessage('Fout', 'Kon de gegevens niet bijwerken.', '⚠️');
       }
     });
   </script>
