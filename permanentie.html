@@ -921,8 +921,7 @@
           }
 
           // 2. Ophalen van het unieke FCM Push Token
-          // LET OP: Vervang de onderstaande VAPID Key door jouw echte sleutel uit Firebase Console!
-          const myVapidKey = "BI-El5Gxt97aepAxNwDr7IxgE7mcSDW5FuPTj7NrUTGWYtHgQtwejZr5xWmOaYOIP-f9BDscDCuQlfMsUiUt2qg;
+          const myVapidKey = "BI-El5Gxt97aepAxNwDr7IxgE7mcSDW5FuPTj7NrUTGWYtHgQtwejZr5xWmOaYOIP-f9BDscDCuQlfMsUiUt2qg".trim();
 
           userFcmToken = await getToken(messaging, { 
             vapidKey: myVapidKey,
@@ -967,8 +966,34 @@
 
     if (messaging) {
       onMessage(messaging, (payload) => {
-        showNotification(payload.notification?.title || "Melding", payload.notification?.body || "Nieuw bericht", '🔔');
+        const title = payload.notification?.title || "Melding";
+        const body = payload.notification?.body || "Nieuw bericht";
+        triggerSystemNotification(title, body);
+        showNotification(title, body, '🔔');
       });
+    }
+
+    // SYSTEEM NOTIFICATIES LOGICA (WERKT OOK OP VERGRENDELSCHERM / ACHTERGROND)
+    async function triggerSystemNotification(title, body) {
+      if ('Notification' in window && Notification.permission === 'granted') {
+        try {
+          if ('serviceWorker' in navigator) {
+            const reg = await navigator.serviceWorker.ready;
+            reg.showNotification(title, {
+              body: body,
+              icon: 'icon-192.png',
+              badge: 'icon-192.png',
+              vibrate: [200, 100, 200],
+              tag: 'permanentie-melding',
+              renotify: true
+            });
+          } else {
+            new Notification(title, { body: body, icon: 'icon-192.png' });
+          }
+        } catch (e) {
+          console.warn("Systeemnotificatie via ServiceWorker mislukt:", e);
+        }
+      }
     }
 
     // HELPER OM NOTIFICATIE IN DATABASE TE PLAATSEN VOOR ALLE LEDEN
@@ -979,11 +1004,86 @@
           titel: title,
           bericht: body,
           van: currentUser,
+          voor: null, // Expliciet null zodat de Cloud Function naar iedereen verstuurt
           type: type,
           timestamp: serverTimestamp()
         });
       } catch (e) {
         console.error("Fout bij versturen notificatie:", e);
+      }
+    }
+
+    // REALTIME LUISTEREN NAAR NIEUWE MELDINGEN
+    function listenNotifications() {
+      if (!db) return;
+      let isInitialLoad = true;
+      const q = query(collection(db, "notificaties"));
+      onSnapshot(q, (snapshot) => {
+        if (isInitialLoad) {
+          isInitialLoad = false;
+          return;
+        }
+        snapshot.docChanges().forEach((change) => {
+          if (change.type === "added") {
+            const data = change.doc.data();
+            const isForMe = !data.voor || data.voor.trim().toLowerCase() === currentUser.trim().toLowerCase();
+            const isNotFromMe = !data.van || data.van.trim().toLowerCase() !== currentUser.trim().toLowerCase();
+
+            if (isForMe && isNotFromMe) {
+              const title = data.titel || "Nieuwe Melding";
+              const body = data.bericht || "";
+              triggerSystemNotification(title, body);
+              showNotification(title, body, '🔔');
+            }
+          }
+        });
+      });
+    }
+
+    // CONTROLE OP DEADLINE (15E VAN DE MAAND) & AUTOMATISCHE HERINNERING
+    async function checkAndNotifyDeadline() {
+      if (!db) return;
+      const now = new Date();
+      // Controleer of het vandaag de 15e van de maand is (de laatste dag)
+      if (now.getDate() === 15) {
+        const nextMonthDate = new Date(now.getFullYear(), now.getMonth() + 1, 1);
+        const nextMonthVal = `${nextMonthDate.getFullYear()}-${String(nextMonthDate.getMonth() + 1).padStart(2, '0')}`;
+        const nextMonthName = nextMonthDate.toLocaleDateString('nl-BE', { month: 'long', year: 'numeric' });
+        
+        const todayStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-15`;
+        const storageKey = `deadline_notified_${currentUser.toLowerCase().trim()}_${todayStr}`;
+
+        // Voorkom spam: stuur deze herinnering maximaal 1x op deze dag
+        if (localStorage.getItem(storageKey)) return;
+
+        try {
+          const cleanUser = currentUser.toLowerCase().trim();
+          const q = query(
+            collection(db, "permanentie_beschikbaarheden"),
+            where("gebruiker", "==", cleanUser),
+            where("maand", "==", nextMonthVal)
+          );
+          const snap = await getDocs(q);
+
+          // Controleer of er nog niets is ingevuld of 0 dagen zijn geselecteerd
+          let hasSubmitted = false;
+          snap.forEach(d => {
+            if (d.data().dagen && d.data().dagen.length > 0) {
+              hasSubmitted = true;
+            }
+          });
+
+          if (!hasSubmitted) {
+            localStorage.setItem(storageKey, 'true');
+            const title = "⏰ Laatste dag beschikbaarheden!";
+            const body = `Vandaag (15 ${now.toLocaleDateString('nl-BE', { month: 'long' })}) is de laatste dag om je beschikbaarheden voor ${nextMonthName} door te geven!`;
+            
+            triggerSystemNotification(title, body);
+            showNotification(title, body, '⏰');
+          }
+        } catch (err) {
+          console.error("Fout bij controleren deadline herinnering:", err);
+        }
       }
     }
 
@@ -1678,6 +1778,7 @@
     listenOpenShifts();
     initNotifications();
     listenNotifications();
+    checkAndNotifyDeadline();
   </script>
 </body>
 </html>
