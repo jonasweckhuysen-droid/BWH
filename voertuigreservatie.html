@@ -452,6 +452,7 @@
       addDoc, 
       onSnapshot, 
       updateDoc, 
+      deleteDoc,
       doc, 
       query, 
       where, 
@@ -496,7 +497,16 @@
     document.getElementById('naam').value = currentUser;
     checkAdminStatus(currentUser);
 
-    const todayStr = new Date().toISOString().split('T')[0];
+    // Helper voor lokale datum string YYYY-MM-DD (voorkomt UTC tijdzoneverschuivingen)
+    function getLocalTodayStr() {
+      const now = new Date();
+      const y = now.getFullYear();
+      const m = String(now.getMonth() + 1).padStart(2, '0');
+      const d = String(now.getDate()).padStart(2, '0');
+      return `${y}-${m}-${d}`;
+    }
+
+    const todayStr = getLocalTodayStr();
     document.getElementById('datum').min = todayStr;
 
     // --- Sla het unieke FCM Push Token op in Firestore onder 'leden' ---
@@ -505,10 +515,19 @@
 
       try {
         if (Notification.permission === 'granted') {
+          let swReg = null;
+          if ('serviceWorker' in navigator) {
+            swReg = await navigator.serviceWorker.register('./firebase-messaging-sw.js').catch(err => {
+              console.warn("[FCM] Service Worker registratie mislukt:", err);
+            });
+          }
+
           const messaging = getMessaging(app);
+          const cleanVapidKey = 'BI-El5Gxt97aepAxNwDr7IxgE7mcSDW5FuPTj7NrUTGWYtHgQtwejZr5xWmOaYOIP-f9BDscDCuQlfMsUiUt2qg'.trim();
           
           const token = await getToken(messaging, { 
-            vapidKey: 'BI-El5Gxt97aepAxNwDr7IxgE7mcSDW5FuPTj7NrUTGWYtHgQtwejZr5xWmOaYOIP-f9BDscDCuQlfMsUiUt2qg' 
+            vapidKey: cleanVapidKey,
+            serviceWorkerRegistration: swReg || undefined
           }).catch(err => {
             console.warn("[FCM] getToken mislukt. Controleer je Public VAPID Key:", err);
             return null;
@@ -520,11 +539,12 @@
             const querySnap = await getDocs(collection(db, "leden"));
 
             let updated = false;
-            querySnap.forEach(async (docSnap) => {
+            for (const docSnap of querySnap.docs) {
               const data = docSnap.data();
               const full = (data.volledigeNaam || `${data.voornaam || ''} ${data.achternaam || ''}`).trim().toLowerCase();
+              const usernameField = (data.gebruikersnaam || data.username || '').trim().toLowerCase();
 
-              if (full === cleanTarget) {
+              if ((full && full === cleanTarget) || (usernameField && usernameField === cleanTarget) || docSnap.id.toLowerCase() === cleanTarget) {
                 updated = true;
                 await updateDoc(doc(db, "leden", docSnap.id), {
                   fcmToken: token,
@@ -532,7 +552,7 @@
                 });
                 console.log(`[FCM] Token opgeslagen onder lid '${docSnap.id}'!`);
               }
-            });
+            }
 
             if (!updated) {
               console.warn(`[FCM] Geen match gevonden voor '${userName}' in de verzameling 'leden'.`);
@@ -552,14 +572,14 @@
             const reg = await navigator.serviceWorker.ready;
             reg.showNotification(title, {
               body: body,
-              icon: 'Designer.png',
-              badge: 'Designer.png',
+              icon: 'icon-192.png',
+              badge: 'icon-192.png',
               vibrate: [200, 100, 200],
               tag: 'voertuig-reservatie',
               renotify: true
             });
           } else {
-            new Notification(title, { body: body, icon: 'Designer.png' });
+            new Notification(title, { body: body, icon: 'icon-192.png' });
           }
         } catch (e) {
           console.warn("Systeemnotificatie via ServiceWorker mislukt:", e);
@@ -567,20 +587,42 @@
       }
     }
 
-    // Verstuur notificatie naar Firestore
-    async function sendAppNotification(title, body, targetUser = null) {
-      if (!db) return;
+    // Verstuur notificatie naar Firestore (voor specifieke gebruiker)
+    async function sendAppNotification(title, body, targetUser) {
+      if (!db || !targetUser) return;
       try {
         await addDoc(collection(db, "notificaties"), {
           titel: title,
           bericht: body,
           van: currentUser,
-          voor: targetUser, // Specifieke gebruiker of null voor iedereen
+          voor: targetUser.trim(),
           type: "reservatie",
           timestamp: serverTimestamp()
         });
       } catch (e) {
         console.error("Fout bij opslaan notificatie:", e);
+      }
+    }
+
+    // Verstuur notificatie ENKEL naar alle beheerders (rol === 'admin')
+    async function notifyAdmins(title, body) {
+      if (!db) return;
+      try {
+        const snap = await getDocs(collection(db, "leden"));
+        const notifiedTargets = new Set();
+
+        for (const docSnap of snap.docs) {
+          const data = docSnap.data();
+          if (data.rol === 'admin') {
+            const adminName = (data.volledigeNaam || `${data.voornaam || ''} ${data.achternaam || ''}`).trim();
+            if (adminName && adminName.toLowerCase() !== currentUser.trim().toLowerCase() && !notifiedTargets.has(adminName.toLowerCase())) {
+              notifiedTargets.add(adminName.toLowerCase());
+              await sendAppNotification(title, body, adminName);
+            }
+          }
+        }
+      } catch (e) {
+        console.error("Fout bij ophalen admins voor notificatie:", e);
       }
     }
 
@@ -597,8 +639,8 @@
         snapshot.docChanges().forEach((change) => {
           if (change.type === "added") {
             const data = change.doc.data();
-            const isForMe = !data.voor || data.voor.toLowerCase() === currentUser.toLowerCase();
-            const isNotFromMe = !data.van || data.van.toLowerCase() !== currentUser.toLowerCase();
+            const isForMe = data.voor && data.voor.trim().toLowerCase() === currentUser.trim().toLowerCase();
+            const isNotFromMe = !data.van || data.van.trim().toLowerCase() !== currentUser.trim().toLowerCase();
 
             if (isForMe && isNotFromMe) {
               triggerSystemNotification(data.titel || "Nieuwe Melding", data.bericht || "");
@@ -681,16 +723,20 @@
 
     async function checkAdminStatus(username) {
       try {
-        const q = query(collection(db, "leden"), where("volledigeNaam", "==", username.toLowerCase()));
-        const snapshot = await getDocs(q);
+        const cleanTarget = username.trim().toLowerCase();
+        const snapshot = await getDocs(collection(db, "leden"));
 
-        if (!snapshot.empty) {
-          snapshot.forEach(docSnap => {
-            if (docSnap.data().rol === 'admin') {
+        snapshot.forEach(docSnap => {
+          const data = docSnap.data();
+          const full = (data.volledigeNaam || `${data.voornaam || ''} ${data.achternaam || ''}`).trim().toLowerCase();
+          const uField = (data.gebruikersnaam || data.username || '').trim().toLowerCase();
+
+          if ((full && full === cleanTarget) || (uField && uField === cleanTarget) || docSnap.id.toLowerCase() === cleanTarget) {
+            if (data.rol === 'admin') {
               document.getElementById('adminPanel').style.display = 'block';
             }
-          });
-        }
+          }
+        });
       } catch (err) {
         console.error("Fout bij Admin check:", err);
       }
@@ -706,6 +752,11 @@
       const aantalPersonen = document.getElementById('aantalPersonen').value;
       const reden = document.getElementById('reden').value.trim();
 
+      if (datum < getLocalTodayStr()) {
+        showNotification('Ongeldige Datum', 'Je kunt geen voertuig reserveren in het verleden.', '⚠️');
+        return;
+      }
+
       try {
         await addDoc(reservationsCollection, {
           aanvrager: currentUser,
@@ -719,15 +770,16 @@
           created: serverTimestamp()
         });
 
-        // Verstuur notificatie naar beheerders
-        await sendAppNotification(
+        // Verstuur notificatie uitsluitend naar beheerders (admins)
+        await notifyAdmins(
           "🚗 Nieuwe Voertuigaanvraag",
           `${currentUser} vraagt een voertuig aan op ${datum} (${startTijd} - ${eindTijd}) voor ${aantalPersonen}p.`
         );
 
-        await showNotification('Aanvraag Opslagen!', 'Je voertuigaanvraag is opgeslagen in de database. De beheerders hebben een melding ontvangen.', '✅');
+        await showNotification('Aanvraag Opgeslagen!', 'Je voertuigaanvraag is opgeslagen in de database. De beheerders hebben een melding ontvangen.', '✅');
         form.reset();
         document.getElementById('naam').value = currentUser;
+        document.getElementById('datum').min = getLocalTodayStr();
       } catch (err) {
         console.error("Fout bij indienen:", err);
         showNotification('Fout', 'Er is een fout opgetreden bij het opslaan van de reservatie.', '⚠️');
@@ -747,15 +799,22 @@
       let openAdminCount = 0;
       let approvedCount = 0;
 
-      const now = new Date();
-      const today = new Date(now.getFullYear(), now.getMonth(), now.getDate()).toISOString().split('T')[0];
+      const today = getLocalTodayStr();
 
       snapshot.forEach(docSnap => {
         const item = docSnap.data();
         const id = docSnap.id;
 
+        // AUTOMATISCH OPSCHONEN: Verwijder reservaties uit het verleden definitief uit Firestore
+        if (item.datum && item.datum < today) {
+          deleteDoc(doc(db, "reservaties", id))
+            .then(() => console.log(`[Opschoning] Verlopen reservatie van ${item.datum} (${item.aanvrager}) verwijderd.`))
+            .catch(err => console.warn("Kon verlopen reservatie niet verwijderen:", err));
+          return;
+        }
+
         // MIJN AANVRAGEN
-        if (item.aanvrager && item.aanvrager.toLowerCase() === currentUser.toLowerCase()) {
+        if (item.aanvrager && item.aanvrager.trim().toLowerCase() === currentUser.trim().toLowerCase()) {
           myRequestsCount++;
           const tr = document.createElement('tr');
           
