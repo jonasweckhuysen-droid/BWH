@@ -1,0 +1,928 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Brandweer App - Mijn Profiel & Blootstellingsregister</title>
+
+  <link rel="manifest" href="manifest.json">
+  <meta name="theme-color" content="#d32f2f">
+
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+    }
+
+    body {
+      background-color: #121212;
+      color: #ffffff;
+      min-height: 100vh;
+      padding: 12px;
+      overflow-x: hidden;
+    }
+
+    .container {
+      max-width: 1000px;
+      margin: 0 auto;
+      width: 100%;
+    }
+
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding-bottom: 12px;
+      border-bottom: 3px solid #d32f2f;
+      margin-bottom: 20px;
+      gap: 10px;
+    }
+
+    h1 {
+      color: #ff4d4d;
+      font-size: 20px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .btn-nav {
+      background: #333;
+      color: #fff;
+      border: 1px solid #555;
+      padding: 8px 12px;
+      border-radius: 6px;
+      text-decoration: none;
+      font-size: 13px;
+      white-space: nowrap;
+      transition: background 0.3s;
+      cursor: pointer;
+    }
+
+    .btn-nav:hover { background: #444; }
+
+    /* PROFIEL HEADER BANNER */
+    .profile-banner {
+      background: linear-gradient(135deg, #2b0f0f 0%, #1e1e1e 100%);
+      border: 2px solid #d32f2f;
+      border-radius: 12px;
+      padding: 20px;
+      margin-bottom: 20px;
+      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.5);
+      display: flex;
+      flex-direction: column;
+      gap: 15px;
+    }
+
+    .profile-top {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+
+    .avatar-circle {
+      width: 64px;
+      height: 64px;
+      border-radius: 50%;
+      background: #d32f2f;
+      color: #fff;
+      font-size: 28px;
+      font-weight: bold;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border: 2px solid #ff8a80;
+      flex-shrink: 0;
+    }
+
+    .profile-identity h2 {
+      font-size: 22px;
+      color: #ffffff;
+      margin-bottom: 4px;
+    }
+
+    .profile-meta-badges {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .meta-badge {
+      background: #2c2c2c;
+      border: 1px solid #444;
+      color: #eee;
+      padding: 4px 10px;
+      border-radius: 6px;
+      font-size: 12px;
+      font-weight: 600;
+    }
+
+    .meta-badge.admin {
+      background: #b71c1c;
+      border-color: #ff5252;
+      color: #fff;
+    }
+
+    /* GRID VOOR SPECIALISATIES & PERMANENTIES */
+    .dashboard-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 20px;
+      margin-bottom: 20px;
+    }
+
+    @media (min-width: 700px) {
+      .dashboard-grid {
+        grid-template-columns: 1fr 1fr;
+      }
+    }
+
+    .card {
+      background: #1e1e1e;
+      border-radius: 10px;
+      padding: 18px;
+      border: 1px solid #333;
+      box-shadow: 0 4px 15px rgba(0, 0, 0, 0.5);
+      width: 100%;
+    }
+
+    .card h3 {
+      font-size: 16px;
+      color: #ff4d4d;
+      margin-bottom: 14px;
+      border-bottom: 1px solid #333;
+      padding-bottom: 8px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    /* SPECIALISATIE TAGS */
+    .specs-list {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .spec-pill {
+      background: #252525;
+      border: 1px solid #444;
+      border-left: 4px solid #ff9800;
+      color: #fff;
+      padding: 8px 12px;
+      border-radius: 6px;
+      font-size: 13px;
+      font-weight: bold;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .spec-pill.empty {
+      border-left-color: #666;
+      color: #999;
+      font-weight: normal;
+    }
+
+    /* PERMANENTIE STATS */
+    .perm-stats-box {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .stat-row {
+      background: #252525;
+      border: 1px solid #383838;
+      padding: 12px 14px;
+      border-radius: 8px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .stat-row.highlight {
+      background: linear-gradient(135deg, #2b180a 0%, #252525 100%);
+      border-color: #ff9800;
+    }
+
+    .stat-label {
+      font-size: 13px;
+      color: #ccc;
+    }
+
+    .stat-value {
+      font-size: 18px;
+      font-weight: bold;
+      color: #ffb74d;
+    }
+
+    /* HAZMAT / GEVAARLIJKE STOFFEN SECTIE */
+    .hazmat-card {
+      border: 2px solid #ff9800;
+      background: linear-gradient(135deg, #211a10 0%, #1e1e1e 100%);
+      margin-bottom: 20px;
+    }
+
+    .hazmat-card h3 {
+      color: #ffb74d;
+      border-bottom-color: #4a3518;
+    }
+
+    .info-notice {
+      background: rgba(255, 152, 0, 0.12);
+      border-left: 4px solid #ff9800;
+      padding: 10px 14px;
+      border-radius: 6px;
+      font-size: 12px;
+      color: #ffd599;
+      line-height: 1.5;
+      margin-bottom: 16px;
+    }
+
+    .form-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 12px;
+    }
+
+    @media (min-width: 600px) {
+      .form-grid {
+        grid-template-columns: 1fr 1fr;
+      }
+      .form-group.full-width {
+        grid-column: 1 / -1;
+      }
+    }
+
+    .form-group {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    label {
+      font-size: 12px;
+      color: #bbb;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      font-weight: bold;
+    }
+
+    input, select, textarea {
+      padding: 10px 12px;
+      background: #2b2b2b;
+      border: 1px solid #444;
+      border-radius: 6px;
+      color: #fff;
+      font-size: 14px;
+      outline: none;
+      width: 100%;
+      min-height: 44px;
+      color-scheme: dark;
+    }
+
+    textarea {
+      resize: vertical;
+      min-height: 75px;
+    }
+
+    input:focus, select:focus, textarea:focus {
+      border-color: #ff9800;
+    }
+
+    .btn-submit-hazmat {
+      margin-top: 8px;
+      padding: 12px 16px;
+      background: #e65100;
+      color: white;
+      border: none;
+      border-radius: 6px;
+      font-weight: bold;
+      font-size: 14px;
+      cursor: pointer;
+      transition: background 0.3s;
+      min-height: 46px;
+      width: 100%;
+    }
+
+    .btn-submit-hazmat:hover {
+      background: #ff9800;
+      color: #000;
+    }
+
+    .btn-print {
+      background: #333;
+      color: #fff;
+      border: 1px solid #555;
+      padding: 6px 10px;
+      border-radius: 6px;
+      font-size: 12px;
+      cursor: pointer;
+    }
+
+    .btn-print:hover { background: #444; }
+
+    /* HISTORIEK LOGBOEK */
+    .log-list {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      margin-top: 10px;
+    }
+
+    .log-item {
+      background: #252525;
+      border: 1px solid #3a3a3a;
+      border-left: 5px solid #ff9800;
+      border-radius: 8px;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .log-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .log-substance {
+      font-size: 15px;
+      font-weight: bold;
+      color: #ffb74d;
+    }
+
+    .log-date-badge {
+      background: #332515;
+      border: 1px solid #664822;
+      color: #ffd599;
+      padding: 3px 8px;
+      border-radius: 4px;
+      font-size: 12px;
+      font-weight: bold;
+    }
+
+    .log-address {
+      font-size: 13px;
+      color: #eee;
+    }
+
+    .log-notes {
+      font-size: 12px;
+      color: #aaa;
+      background: #1a1a1a;
+      padding: 8px 10px;
+      border-radius: 6px;
+      white-space: pre-line;
+    }
+
+    .btn-delete-log {
+      background: #b71c1c;
+      color: #fff;
+      border: none;
+      padding: 5px 10px;
+      border-radius: 4px;
+      font-size: 11px;
+      font-weight: bold;
+      cursor: pointer;
+      align-self: flex-end;
+    }
+
+    .btn-delete-log:hover { background: #d32f2f; }
+
+    /* CUSTOM MODAL */
+    .custom-modal-overlay {
+      display: none;
+      position: fixed;
+      top: 0; left: 0; width: 100%; height: 100%;
+      background: rgba(0, 0, 0, 0.85);
+      backdrop-filter: blur(4px);
+      z-index: 10000;
+      justify-content: center;
+      align-items: center;
+      padding: 15px;
+    }
+
+    .custom-modal {
+      background: #1e1e1e;
+      border: 2px solid #d32f2f;
+      border-radius: 12px;
+      width: 100%;
+      max-width: 380px;
+      padding: 20px;
+      text-align: center;
+      box-shadow: 0 10px 30px rgba(211, 47, 47, 0.4);
+    }
+
+    .modal-icon { font-size: 36px; margin-bottom: 8px; }
+    .modal-title { font-size: 16px; font-weight: bold; color: #ff4d4d; margin-bottom: 8px; }
+    .modal-text { font-size: 13px; color: #ddd; margin-bottom: 16px; line-height: 1.4; }
+
+    .modal-actions {
+      display: flex;
+      gap: 8px;
+    }
+
+    .btn-modal {
+      padding: 10px;
+      border-radius: 6px;
+      font-weight: bold;
+      font-size: 13px;
+      border: none;
+      cursor: pointer;
+      flex: 1;
+    }
+
+    .btn-modal-primary { background: #d32f2f; color: white; }
+    .btn-modal-secondary { background: #444; color: white; }
+
+    /* PRINT STYLING VOOR MEDISCH DOSSIER */
+    @media print {
+      body {
+        background: #fff;
+        color: #000;
+        padding: 0;
+      }
+      header .btn-nav, #hazmatFormCard, .btn-delete-log, .btn-print {
+        display: none !important;
+      }
+      .card, .profile-banner, .log-item, .stat-row {
+        background: #fff !important;
+        color: #000 !important;
+        border: 1px solid #ccc !important;
+        box-shadow: none !important;
+      }
+      .log-substance, h1, h2, h3, .stat-value {
+        color: #000 !important;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <div class="container">
+    <header>
+      <h1>👤 Mijn Profiel</h1>
+      <a href="home.html" class="btn-nav">← Home</a>
+    </header>
+
+    <!-- PROFIEL HOOFDKAART -->
+    <div class="profile-banner">
+      <div class="profile-top">
+        <div class="avatar-circle" id="avatarInitials">🚒</div>
+        <div class="profile-identity">
+          <h2 id="profileFullName">Gegevens laden...</h2>
+          <div class="profile-meta-badges" id="profileBadges">
+            <span class="meta-badge">Laden...</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- SPECIALISATIES & PERMANENTIE STATISTIEKEN -->
+    <div class="dashboard-grid">
+      
+      <!-- KAART 1: SPECIALISATIES & FUNCTIES -->
+      <div class="card">
+        <h3>🎖️ Mijn Specialisaties & Functies</h3>
+        <div class="specs-list" id="specializationsContainer">
+          <span class="spec-pill empty">Specialisaties ophalen...</span>
+        </div>
+      </div>
+
+      <!-- KAART 2: PERMANENTIES PER JAAR -->
+      <div class="card">
+        <h3>📋 Uitgevoerde Permanenties</h3>
+        <div class="perm-stats-box" id="permanenceStatsContainer">
+          <div class="stat-row highlight">
+            <span class="stat-label">Laden van permanenties...</span>
+            <span class="stat-value">-</span>
+          </div>
+        </div>
+      </div>
+
+    </div>
+
+    <!-- KAART 3: REGISTRATIE BLOOTSTELLING GEVAARLIJKE PRODUCTEN -->
+    <div class="card hazmat-card" id="hazmatFormCard">
+      <h3>☣️ Melding Interventie Gevaarlijke Producten</h3>
+      
+      <div class="info-notice">
+        <strong>ℹ️ Waarom bijhouden?</strong><br>
+        Bij interventies met rook, asbest, chemicaliën of andere gevaarlijke stoffen is het belangrijk om dit persoonlijk te registreren. Dit logboek dient als persoonlijk bewijsstuk voor later, mocht je ooit geconfronteerd worden met een beroepsziekte.
+      </div>
+
+      <form id="hazmatForm">
+        <div class="form-grid">
+          
+          <div class="form-group">
+            <label for="interventieDatum">Datum van Interventie *</label>
+            <input type="date" id="interventieDatum" required>
+          </div>
+
+          <div class="form-group">
+            <label for="gevaarlijkeStof">Mogelijks Gevaarlijke Stof / Product *</label>
+            <input type="text" id="gevaarlijkeStof" placeholder="bijv. Asbest, Rookontwikkeling, Ammoniak, Mazout..." required>
+          </div>
+
+          <div class="form-group full-width">
+            <label for="interventieAdres">Adres / Locatie van de Interventie *</label>
+            <input type="text" id="interventieAdres" placeholder="bijv. Industrieweg 12, 2200 Herentals" required>
+          </div>
+
+          <div class="form-group full-width">
+            <label for="interventieOpmerking">Extra details (PBM's gedragen, duur blootstelling, aard incident)</label>
+            <textarea id="interventieOpmerking" placeholder="bijv. Binnenbrand met zware rookontwikkeling, ademlucht gedragen tijdens blussing, ontsmetting uitgevoerd..."></textarea>
+          </div>
+
+          <div class="form-group full-width">
+            <button type="submit" class="btn-submit-hazmat">☣️ Registratie Opslaan in Mijn Dossier</button>
+          </div>
+
+        </div>
+      </form>
+    </div>
+
+    <!-- KAART 4: PERSOONLIJK OVERZICHT BLOOTSTELLINGEN -->
+    <div class="card">
+      <h3>
+        <span>📁 Mijn Geregistreerde Interventies (Gevaarlijke Producten)</span>
+        <button class="btn-print" onclick="window.print()">🖨️ Afdrukken / PDF</button>
+      </h3>
+      <div class="log-list" id="hazmatLogContainer">
+        <div style="color:#888; text-align:center; padding:20px;">Laden van jouw persoonlijk register...</div>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- CUSTOM POP-UP MODAL -->
+  <div class="custom-modal-overlay" id="customModal">
+    <div class="custom-modal">
+      <div class="modal-icon" id="modalIcon">🚒</div>
+      <div class="modal-title" id="modalTitle">Melding</div>
+      <div class="modal-text" id="modalText">Berichtinhoud...</div>
+      <div class="modal-actions" id="modalActions">
+        <button class="btn-modal btn-modal-primary" id="modalOkBtn">OK</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- FIREBASE LOGICA -->
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
+    import { 
+      getFirestore, 
+      collection, 
+      addDoc, 
+      onSnapshot, 
+      deleteDoc, 
+      doc, 
+      query, 
+      where, 
+      getDocs,
+      serverTimestamp 
+    } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js";
+
+    const firebaseConfig = {
+      apiKey: "AIzaSyD-whPB4HLBA_FZkYr5OtmJRR7ofXs_s_0",
+      authDomain: "bwhnew.firebaseapp.com",
+      projectId: "bwhnew",
+      storageBucket: "bwhnew.firebasestorage.app",
+      messagingSenderId: "822224776722",
+      appId: "1:822224776722:web:ad39bec266c20a6622b2cb",
+      measurementId: "G-5CRMVYSQ7W"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const db = getFirestore(app);
+
+    // Controleer ingelogde gebruiker
+    const currentUser = localStorage.getItem('bw_username') || sessionStorage.getItem('bw_username');
+    if (!currentUser || !currentUser.trim()) {
+      window.location.href = 'index.html';
+    }
+
+    // Zet standaard datum in formulier op vandaag
+    document.getElementById('interventieDatum').value = new Date().toISOString().split('T')[0];
+
+    // Modal Helpers
+    function showNotification(title, message, icon = '🚒') {
+      return new Promise((resolve) => {
+        const modal = document.getElementById('customModal');
+        document.getElementById('modalIcon').textContent = icon;
+        document.getElementById('modalTitle').textContent = title;
+        document.getElementById('modalText').textContent = message;
+        
+        const actions = document.getElementById('modalActions');
+        actions.innerHTML = `<button class="btn-modal btn-modal-primary" id="modalOkBtn">Begrepen</button>`;
+
+        modal.style.display = 'flex';
+        document.getElementById('modalOkBtn').onclick = () => {
+          modal.style.display = 'none';
+          resolve(true);
+        };
+      });
+    }
+
+    function showConfirm(title, message, icon = '❓') {
+      return new Promise((resolve) => {
+        const modal = document.getElementById('customModal');
+        document.getElementById('modalIcon').textContent = icon;
+        document.getElementById('modalTitle').textContent = title;
+        document.getElementById('modalText').textContent = message;
+
+        const actions = document.getElementById('modalActions');
+        actions.innerHTML = `
+          <button class="btn-modal btn-modal-secondary" id="modalCancelBtn">Annuleren</button>
+          <button class="btn-modal btn-modal-primary" id="modalConfirmBtn">Verwijderen</button>
+        `;
+
+        modal.style.display = 'flex';
+        document.getElementById('modalConfirmBtn').onclick = () => {
+          modal.style.display = 'none';
+          resolve(true);
+        };
+        document.getElementById('modalCancelBtn').onclick = () => {
+          modal.style.display = 'none';
+          resolve(false);
+        };
+      });
+    }
+
+    function formatDateBE(dateStr) {
+      if (!dateStr) return 'Onbekend';
+      const parts = dateStr.split('-');
+      if (parts.length === 3) {
+        return `${parts[2]}/${parts[1]}/${parts[0]}`;
+      }
+      return dateStr;
+    }
+
+    // 1. LAAD PROFIELGEGEVENS & SPECIALISATIES
+    async function loadUserProfile() {
+      const cleanTarget = currentUser.trim().toLowerCase();
+      let memberData = null;
+
+      try {
+        const snap = await getDocs(collection(db, "leden"));
+        snap.forEach(docSnap => {
+          const d = docSnap.data();
+          const full = (d.volledigeNaam || `${d.voornaam || ''} ${d.achternaam || ''}`).trim().toLowerCase();
+          const uField = (d.gebruikersnaam || d.username || '').trim().toLowerCase();
+          if (full === cleanTarget || uField === cleanTarget || docSnap.id.toLowerCase() === cleanTarget) {
+            memberData = { id: docSnap.id, ...d };
+          }
+        });
+
+        if (!memberData) {
+          window.location.href = 'index.html';
+          return;
+        }
+
+        // Naam & Initialen
+        const displayName = (memberData.voornaam && memberData.achternaam)
+          ? `${memberData.voornaam} ${memberData.achternaam}`
+          : currentUser;
+
+        document.getElementById('profileFullName').textContent = displayName;
+
+        const initials = displayName
+          .split(' ')
+          .filter(Boolean)
+          .map(n => n[0].toUpperCase())
+          .slice(0, 2)
+          .join('');
+        document.getElementById('avatarInitials').textContent = initials || '🚒';
+
+        // Badges (Graad, Ploeg, Rol)
+        const badgesDiv = document.getElementById('profileBadges');
+        badgesDiv.innerHTML = '';
+
+        if (memberData.graad) {
+          badgesDiv.innerHTML += `<span class="meta-badge">🎖️ ${memberData.graad}</span>`;
+        }
+        if (memberData.ploeg) {
+          badgesDiv.innerHTML += `<span class="meta-badge">🚒 Ploeg: ${memberData.ploeg}</span>`;
+        }
+        if (memberData.rol === 'admin') {
+          badgesDiv.innerHTML += `<span class="meta-badge admin">⚙️ Beheerder</span>`;
+        }
+
+        // Specialisaties weergeven
+        const specsContainer = document.getElementById('specializationsContainer');
+        specsContainer.innerHTML = '';
+
+        const specs = memberData.specialisaties || [];
+        if (specs.length === 0) {
+          specsContainer.innerHTML = `<span class="spec-pill empty">Geen specifieke specialisaties geregistreerd (Basis Brandweerman)</span>`;
+        } else {
+          specs.forEach(spec => {
+            let icon = '🔹';
+            const lowerSpec = spec.toLowerCase();
+            if (lowerSpec.includes('chauffeur')) icon = '🚛';
+            else if (lowerSpec.includes('duiker') || lowerSpec.includes('assistent')) icon = '🤿';
+            else if (lowerSpec.includes('ambulancier')) icon = '🚑';
+            else if (lowerSpec.includes('bevelvoerder')) icon = '⭐';
+
+            const pill = document.createElement('span');
+            pill.className = 'spec-pill';
+            pill.innerHTML = `${icon} ${spec}`;
+            specsContainer.appendChild(pill);
+          });
+        }
+
+        // Laad permanentie statistieken
+        await loadPermanenceStats(memberData);
+
+      } catch (err) {
+        console.error("Fout bij laden profiel:", err);
+      }
+    }
+
+    // 2. BEREKEN PERMANENTIES PER JAAR UIT ROOSTERS + TELLER
+    async function loadPermanenceStats(memberData) {
+      const container = document.getElementById('permanenceStatsContainer');
+      const currentYear = String(new Date().getFullYear());
+      const cleanName = currentUser.trim().toLowerCase();
+      const altFullName = `${memberData.voornaam || ''} ${memberData.achternaam || ''}`.trim().toLowerCase();
+
+      const countsByYear = {};
+      countsByYear[currentYear] = 0;
+
+      try {
+        const rostersSnap = await getDocs(collection(db, "permanentie_roosters"));
+        
+        rostersSnap.forEach(docSnap => {
+          const data = docSnap.data();
+          const schema = data.schema || {};
+
+          Object.entries(schema).forEach(([dateStr, dayInfo]) => {
+            const year = dateStr.substring(0, 4);
+            if (!countsByYear[year]) countsByYear[year] = 0;
+
+            const bv = (dayInfo.bevelvoerder || '').toLowerCase();
+            const ch = (dayInfo.chauffeur || '').toLowerCase();
+            const msList = (dayInfo.manschappen || []).map(m => (m || '').toLowerCase());
+
+            const isScheduled = 
+              (bv && (bv.includes(cleanName) || (altFullName && bv.includes(altFullName)))) ||
+              (ch && (ch.includes(cleanName) || (altFullName && ch.includes(altFullName)))) ||
+              msList.some(m => m && (m.includes(cleanName) || (altFullName && m.includes(altFullName))));
+
+            if (isScheduled) {
+              countsByYear[year]++;
+            }
+          });
+        });
+
+        container.innerHTML = '';
+
+        // Sorteer jaren aflopend (nieuwste bovenaan)
+        const sortedYears = Object.keys(countsByYear).sort((a, b) => b.localeCompare(a));
+
+        sortedYears.forEach(yr => {
+          const isCurrent = yr === currentYear;
+          const row = document.createElement('div');
+          row.className = `stat-row ${isCurrent ? 'highlight' : ''}`;
+          row.innerHTML = `
+            <span class="stat-label">${isCurrent ? `📅 Huidig jaar (${yr})` : `🗓️ Jaar ${yr}`}</span>
+            <span class="stat-value">${countsByYear[yr]}x</span>
+          `;
+          container.appendChild(row);
+        });
+
+        // Toon ook de globale permanentieTeller uit het ledenprofiel ter referentie
+        const totalCounter = memberData.permanentieTeller ?? 0;
+        const totalRow = document.createElement('div');
+        totalRow.className = 'stat-row';
+        totalRow.style.borderTop = '1px dashed #555';
+        totalRow.innerHTML = `
+          <span class="stat-label">📊 Totaal geregistreerde permanentieteller</span>
+          <span class="stat-value" style="color: #81c784;">${totalCounter}x</span>
+        `;
+        container.appendChild(totalRow);
+
+      } catch (err) {
+        console.error("Fout bij berekenen permanenties:", err);
+        container.innerHTML = `<div class="stat-row"><span class="stat-label">Totaal teller:</span><span class="stat-value">${memberData.permanentieTeller || 0}x</span></div>`;
+      }
+    }
+
+    // 3. OPSLAAN MELDING GEVAARLIJKE PRODUCTEN
+    const hazmatForm = document.getElementById('hazmatForm');
+    hazmatForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+
+      const datum = document.getElementById('interventieDatum').value;
+      const stof = document.getElementById('gevaarlijkeStof').value.trim();
+      const adres = document.getElementById('interventieAdres').value.trim();
+      const opmerking = document.getElementById('interventieOpmerking').value.trim();
+
+      if (!datum || !stof || !adres) return;
+
+      try {
+        await addDoc(collection(db, "gevaarlijke_stoffen_log"), {
+          gebruiker: currentUser.trim().toLowerCase(),
+          weergaveNaam: currentUser.trim(),
+          datum: datum,
+          stof: stof,
+          adres: adres,
+          opmerking: opmerking,
+          createdAt: serverTimestamp()
+        });
+
+        await showNotification(
+          'Registratie Opgeslagen',
+          'De interventie met gevaarlijke producten is veilig toegevoegd aan jouw persoonlijk dossier.',
+          '✅'
+        );
+
+        hazmatForm.reset();
+        document.getElementById('interventieDatum').value = new Date().toISOString().split('T')[0];
+      } catch (err) {
+        console.error("Fout bij opslaan hazmat melding:", err);
+        showNotification('Fout', 'Kon de registratie niet opslaan. Controleer je internetverbinding.', '⚠️');
+      }
+    });
+
+    // 4. REALTIME OVERZICHT VAN EIGEN MELDINGEN
+    function listenHazmatLogs() {
+      const cleanTarget = currentUser.trim().toLowerCase();
+      const q = query(collection(db, "gevaarlijke_stoffen_log"), where("gebruiker", "==", cleanTarget));
+
+      onSnapshot(q, (snapshot) => {
+        const container = document.getElementById('hazmatLogContainer');
+        container.innerHTML = '';
+
+        const items = [];
+        snapshot.forEach(docSnap => {
+          items.push({ id: docSnap.id, ...docSnap.data() });
+        });
+
+        // Sorteer op datum van interventie (nieuwste bovenaan)
+        items.sort((a, b) => (b.datum || '').localeCompare(a.datum || ''));
+
+        if (items.length === 0) {
+          container.innerHTML = '<div style="color:#888; text-align:center; padding:20px;">Je hebt nog geen interventies met gevaarlijke producten geregistreerd.</div>';
+          return;
+        }
+
+        items.forEach(item => {
+          const div = document.createElement('div');
+          div.className = 'log-item';
+
+          const notesHTML = item.opmerking 
+            ? `<div class="log-notes">📝 ${item.opmerking}</div>` 
+            : '';
+
+          div.innerHTML = `
+            <div class="log-header">
+              <div class="log-substance">☣️ ${item.stof}</div>
+              <div class="log-date-badge">📅 ${formatDateBE(item.datum)}</div>
+            </div>
+            <div class="log-address">📍 <strong>Adres:</strong> ${item.adres}</div>
+            ${notesHTML}
+            <button class="btn-delete-log" data-id="${item.id}">🗑️ Verwijderen</button>
+          `;
+
+          container.appendChild(div);
+        });
+
+        // Koppel verwijderknoppen
+        document.querySelectorAll('.btn-delete-log').forEach(btn => {
+          btn.onclick = async () => {
+            const docId = btn.getAttribute('data-id');
+            const confirmed = await showConfirm(
+              'Registratie Verwijderen',
+              'Weet je zeker dat je deze interventie uit je persoonlijk register wilt verwijderen?',
+              '❓'
+            );
+            if (confirmed) {
+              try {
+                await deleteDoc(doc(db, "gevaarlijke_stoffen_log", docId));
+              } catch (err) {
+                console.error("Fout bij verwijderen:", err);
+              }
+            }
+          };
+        });
+      }, (error) => {
+        console.error("Fout bij ophalen hazmat logs:", error);
+      });
+    }
+
+    // Start pagina
+    loadUserProfile();
+    listenHazmatLogs();
+  </script>
+</body>
+</html>
